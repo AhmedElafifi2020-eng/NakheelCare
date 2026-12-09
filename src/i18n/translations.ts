@@ -1029,6 +1029,22 @@ const SERVER_ERROR_TRANSLATIONS_AR: Record<string, string> = {
     'تم إرسال عدد كبير من طلبات فحص النخيل خلال وقت قصير. يرجى الانتظار دقيقة ثم المحاولة مجدداً.',
   'Daily AI photo analysis limit reached. Please try again later or check your API plan and billing quota.':
     'تم بلوغ الحد اليومي لتحليل صور النخيل بالذكاء الاصطناعي. يرجى المحاولة لاحقاً أو مراجعة خطة الفوترة والحصة الخاصة بك.',
+  'AI service is missing GEMINI_API_KEY on the server. Please add it in Settings > Secrets and redeploy.':
+    'خدمة الذكاء الاصطناعي تفتقد مفتاح GEMINI_API_KEY على الخادم. يرجى إضافته في Settings > Secrets ثم إعادة النشر.',
+  'The Gemini API key on the server was rejected or is invalid. Please check GEMINI_API_KEY in Settings > Secrets.':
+    'تم رفض مفتاح Gemini API على الخادم أو أنه غير صالح. يرجى التحقق من GEMINI_API_KEY في Settings > Secrets.',
+  'Daily AI photo analysis quota exceeded (429). Please wait for the daily reset or select a billing-enabled API key in Settings > Secrets.':
+    'تم تجاوز الحصة اليومية لتحليل صور النخيل بالذكاء الاصطناعي (429). يرجى انتظار التصفير اليومي أو اختيار مفتاح API مفعّل عليه الفوترة في Settings > Secrets.',
+  'The AI vision service is temporarily overloaded or unavailable. Please try again in a few moments.':
+    'خدمة الذكاء الاصطناعي لتحليل الصور مزدحمة أو غير متاحة مؤقتاً. يرجى المحاولة مجدداً بعد قليل.',
+  'The configured AI vision model was not found or is unavailable for this API key.':
+    'نموذج الذكاء الاصطناعي المهيأ غير موجود أو غير متاح لمفتاح API هذا.',
+  'The server could not reach the Gemini AI service over the network. Please try again in a moment.':
+    'تعذر على الخادم الوصول إلى خدمة Gemini AI عبر الشبكة. يرجى المحاولة مجدداً بعد لحظة.',
+  'The AI service could not process this photo request. Please try another JPEG, PNG, or WebP photo.':
+    'تعذر على خدمة الذكاء الاصطناعي معالجة طلب الصورة هذا. يرجى تجربة صورة JPEG أو PNG أو WebP أخرى.',
+  'The AI photo analysis service returned an unexpected error. Please check the server logs and try again.':
+    'أرجعت خدمة تحليل صور النخيل خطأً غير متوقع. يرجى مراجعة سجلات الخادم والمحاولة مجدداً.',
   'Image file is too large. Please choose a smaller JPEG, PNG, or WebP photo.':
     'حجم ملف الصورة كبير جداً. يرجى اختيار صورة JPEG أو PNG أو WebP أصغر.',
   'Invalid request format.': 'تنسيق الطلب غير صالح.',

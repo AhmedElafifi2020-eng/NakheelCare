@@ -229,7 +229,7 @@ export function CheckMyPalms({
     const timeoutId = window.setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 35_000);
+    }, 45_000);
 
     try {
       const { analysisDataUrl, thumbnailDataUrl } = await preparePalmImages(selectedFile);

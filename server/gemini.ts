@@ -1,6 +1,12 @@
 import type { Request, Response } from 'express';
 import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentConfig } from '@google/genai';
 import {
+  GEMINI_USER_MESSAGES,
+  classifyGeminiError,
+  isTransientRetryable,
+  withTransientRetry,
+} from './geminiErrors.ts';
+import {
   ImagePayloadValidationError,
   parseAndValidateImagePayload,
 } from './imageValidation.ts';
@@ -115,22 +121,10 @@ class PalmResponseValidationError extends Error {
   }
 }
 
-export function isQuotaOrRateLimitError(err: unknown): boolean {
-  if (err && typeof err === 'object' && 'status' in err) {
-    const status = (err as { status: unknown }).status;
-    if (status === 429) return true;
-  }
-  const msg = err instanceof Error ? err.message : String(err);
-  return (
-    msg.includes('429') ||
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.toLowerCase().includes('quota')
-  );
-}
-
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey.trim() === '' || apiKey === 'MY_GEMINI_API_KEY') {
+  const rawKey = process.env.GEMINI_API_KEY;
+  const apiKey = typeof rawKey === 'string' ? rawKey.trim() : '';
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_API_KEY_MISSING');
   }
 
@@ -150,6 +144,8 @@ async function analyzeWithModel(
   mimeType: string,
   cleanBase64: string,
   promptText: string,
+  transientMaxAttempts: number,
+  transientBaseDelayMs: number,
 ): Promise<ValidatedPalmAnalysis> {
   const config: GenerateContentConfig = {
     systemInstruction: PALM_ANALYSIS_SYSTEM_INSTRUCTION,
@@ -164,21 +160,44 @@ async function analyzeWithModel(
   let lastValidationMessage = 'Invalid response from model.';
 
   for (let attempt = 1; attempt <= MAX_PARSE_ATTEMPTS; attempt++) {
-    const response = await ai.models.generateContent({
-      model,
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType,
-              data: cleanBase64,
-            },
+    const response = await withTransientRetry(
+      () =>
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: cleanBase64,
+                },
+              },
+              { text: promptText },
+            ],
           },
-          { text: promptText },
-        ],
+          config,
+        }),
+      {
+        maxAttempts: transientMaxAttempts,
+        baseDelayMs: transientBaseDelayMs,
+        shouldRetryError: (err, details) =>
+          !(err instanceof PalmResponseValidationError) && isTransientRetryable(details),
+        onRetry: (retryAttempt, details, delayMs) => {
+          console.warn(
+            `Gemini transient error, retrying: ${JSON.stringify({
+              model,
+              retryAttempt,
+              delayMs,
+              category: details.category,
+              statusCode: details.statusCode,
+              errorName: details.errorName,
+              errorStatus: details.errorStatus,
+              errorMessage: details.errorMessage,
+            })}`,
+          );
+        },
       },
-      config,
-    });
+    );
 
     const rawText = response.text ?? '';
     const finishReason = response.candidates?.[0]?.finishReason ?? 'UNKNOWN';
@@ -205,6 +224,28 @@ async function analyzeWithModel(
   }
 
   throw new PalmResponseValidationError(lastValidationMessage);
+}
+
+function logGeminiFailure(
+  level: 'warn' | 'error',
+  stage: 'primary' | 'fallback',
+  model: string,
+  details: ReturnType<typeof classifyGeminiError>,
+): void {
+  const payload = JSON.stringify({
+    stage,
+    model,
+    category: details.category,
+    statusCode: details.statusCode,
+    errorName: details.errorName,
+    errorStatus: details.errorStatus,
+    errorMessage: details.errorMessage,
+  });
+  if (level === 'warn') {
+    console.warn(`Gemini primary model unavailable (falling back): ${payload}`);
+  } else {
+    console.error(`Gemini API request failed: ${payload}`);
+  }
 }
 
 export async function handleAnalyzePalmRequest(req: Request, res: Response): Promise<void> {
@@ -248,10 +289,10 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
   let ai: GoogleGenAI;
   try {
     ai = getGeminiClient();
-  } catch {
-    res.status(503).json({
-      error: 'AI early-warning service is not configured yet. Please check GEMINI_API_KEY in Secrets.',
-    });
+  } catch (err) {
+    const details = classifyGeminiError(err);
+    logGeminiFailure('error', 'primary', PRIMARY_PALM_MODEL, details);
+    res.status(details.httpStatus).json({ error: details.userMessage });
     return;
   }
 
@@ -267,6 +308,8 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
       parsedImage.mimeType,
       parsedImage.cleanBase64,
       promptText,
+      2,
+      800,
     );
     res.json(validated);
   } catch (primaryErr) {
@@ -278,9 +321,12 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
       return;
     }
 
-    if (isQuotaOrRateLimitError(primaryErr)) {
+    const primaryDetails = classifyGeminiError(primaryErr);
+
+    if (primaryDetails.shouldFallback) {
+      logGeminiFailure('warn', 'primary', PRIMARY_PALM_MODEL, primaryDetails);
       console.warn(
-        `Primary model ${PRIMARY_PALM_MODEL} hit quota/rate limit (429); trying fallback ${FALLBACK_PALM_MODEL}.`,
+        `Primary model ${PRIMARY_PALM_MODEL} unavailable (${primaryDetails.category}, status ${primaryDetails.statusCode}); falling back to ${FALLBACK_PALM_MODEL}.`,
       );
       try {
         const fallbackResult = await analyzeWithModel(
@@ -289,6 +335,8 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
           parsedImage.mimeType,
           parsedImage.cleanBase64,
           promptText,
+          3,
+          1000,
         );
         res.json(fallbackResult);
         return;
@@ -300,22 +348,17 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
           });
           return;
         }
-        if (isQuotaOrRateLimitError(fallbackErr)) {
-          res.status(429).json({
-            error:
-              'Daily AI photo analysis limit reached. Please try again later or check your API plan and billing quota.',
-          });
-          return;
-        }
-        console.error('Fallback Gemini API request failed:', fallbackErr);
+
+        const fallbackDetails = classifyGeminiError(fallbackErr);
+        logGeminiFailure('error', 'fallback', FALLBACK_PALM_MODEL, fallbackDetails);
+        res.status(fallbackDetails.httpStatus).json({ error: fallbackDetails.userMessage });
+        return;
       }
-    } else {
-      console.error('Gemini API request failed:', primaryErr);
     }
 
-    res.status(502).json({
-      error:
-        'The palm photo analysis service encountered a temporary problem. Please try again in a moment.',
+    logGeminiFailure('error', 'primary', PRIMARY_PALM_MODEL, primaryDetails);
+    res.status(primaryDetails.httpStatus).json({
+      error: primaryDetails.userMessage || GEMINI_USER_MESSAGES.unknown,
     });
   }
 }
