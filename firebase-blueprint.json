@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "Farm": {
+      "title": "Farm",
+      "description": "A date palm farm in Al Dhafra with location, tree count, and irrigation configuration.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the farm.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Farm latitude in decimal degrees."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Farm longitude in decimal degrees."
+        },
+        "cropType": {
+          "type": "string",
+          "description": "Primary date palm cultivar or crop type.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "treeCount": {
+          "type": "number",
+          "description": "Total number of irrigated palm trees."
+        },
+        "irrigationType": {
+          "type": "string",
+          "description": "Irrigation method used on the farm.",
+          "enum": ["drip", "flood"]
+        },
+        "currentDailyLitres": {
+          "type": "number",
+          "description": "Baseline daily water usage in litres before smart scheduling."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the farm was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the farm was last updated."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "latitude",
+        "longitude",
+        "cropType",
+        "treeCount",
+        "irrigationType",
+        "currentDailyLitres",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "An early-warning palm inspection report generated from photo and symptom analysis.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmId": {
+          "type": "string",
+          "description": "Document ID of the associated farm.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was saved."
+        },
+        "thumbnail": {
+          "type": "string",
+          "description": "Compressed JPEG data URL thumbnail of the inspected palm.",
+          "maxLength": 150000
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "Selected visual symptoms observed by the farmer."
+        },
+        "aiIssue": {
+          "type": "string",
+          "description": "Early-warning issue identified by Gemini analysis.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "aiSeverity": {
+          "type": "string",
+          "description": "Estimated early-warning severity level.",
+          "enum": ["low", "medium", "high"]
+        },
+        "aiConfidence": {
+          "type": "number",
+          "description": "Model confidence score from 0 to 100."
+        },
+        "aiAdvice": {
+          "type": "string",
+          "description": "Actionable inspection and next-step guidance.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Inspection latitude in decimal degrees."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Inspection longitude in decimal degrees."
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "True when the report is generated demo data."
+        },
+        "needsExpert": {
+          "type": "boolean",
+          "description": "True when the local agriculture authority should inspect."
+        },
+        "observations": {
+          "type": "array",
+          "description": "Observed visual indicators."
+        },
+        "observationsAr": {
+          "type": "array",
+          "description": "Observed visual indicators in Arabic."
+        },
+        "possibleCauses": {
+          "type": "array",
+          "description": "Possible causes listed in early warning."
+        },
+        "possibleCausesAr": {
+          "type": "array",
+          "description": "Possible causes in Arabic."
+        },
+        "recommendedActions": {
+          "type": "array",
+          "description": "Recommended immediate actions."
+        },
+        "recommendedActionsAr": {
+          "type": "array",
+          "description": "Recommended immediate actions in Arabic."
+        },
+        "adviceAr": {
+          "type": "string",
+          "description": "Arabic guidance text for the report.",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "ownerUid",
+        "farmId",
+        "createdAt",
+        "thumbnail",
+        "symptoms",
+        "aiIssue",
+        "aiSeverity",
+        "aiConfidence",
+        "aiAdvice",
+        "latitude",
+        "longitude"
+      ]
+    },
+    "IrrigationLog": {
+      "title": "IrrigationLog",
+      "description": "Daily ET0-based irrigation recommendation and measured water savings record.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the farm owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "farmId": {
+          "type": "string",
+          "description": "Document ID of the associated farm.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "et0Mm": {
+          "type": "number",
+          "description": "Reference evapotranspiration in millimetres from Open-Meteo."
+        },
+        "recommendedLitres": {
+          "type": "number",
+          "description": "Recommended total daily water volume in litres."
+        },
+        "currentLitres": {
+          "type": "number",
+          "description": "Baseline current daily water usage in litres."
+        },
+        "litresSaved": {
+          "type": "number",
+          "description": "Calculated daily water saved in litres (currentLitres - recommendedLitres)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the log was created."
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "True when the log is generated demo data."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "farmId",
+        "date",
+        "et0Mm",
+        "recommendedLitres",
+        "currentLitres",
+        "litresSaved",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/farms/{farmId}": {
+      "schema": { "$ref": "#/entities/Farm" },
+      "description": "Farm profiles owned by authenticated farmers."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Early-warning palm inspection reports linked to a farm."
+    },
+    "/irrigationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/IrrigationLog" },
+      "description": "Daily ET0 irrigation recommendations and water savings logs."
+    }
+  }
+}

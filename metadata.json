@@ -1,0 +1,6 @@
+{
+  "name": "NakheelCare",
+  "description": "Mobile-first date palm early-warning pest scanner and ET0 smart irrigation advisor for farms in Al Dhafra, UAE.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
