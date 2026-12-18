@@ -31,8 +31,10 @@ Built solo for the Tatweer Hackathon (Edition 2), Environment track.
 
 <img width="757" height="487" alt="image" src="https://github.com/user-attachments/assets/226e6870-b5f5-4299-9e1e-6650b451ee19" />
 
-![History](screenshot-history.png)
-![Arabic interface](screenshot-arabic.png)
+<img width="869" height="706" alt="image" src="https://github.com/user-attachments/assets/dbb0ad43-874f-4186-9b73-280cc5e4343a" />
+
+<img width="920" height="723" alt="image" src="https://github.com/user-attachments/assets/fe094d47-e1a0-472d-83a6-9ab452a2a66c" />
+
 
 ## How the irrigation estimate works
 
