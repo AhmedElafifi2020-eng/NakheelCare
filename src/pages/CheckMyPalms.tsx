@@ -104,6 +104,7 @@ export function CheckMyPalms({
   const [useGpsIfAllowed, setUseGpsIfAllowed] = useState(true);
 
   const [analyzing, setAnalyzing] = useState(false);
+  const [takingLonger, setTakingLonger] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [signingInAgain, setSigningInAgain] = useState(false);
@@ -220,16 +221,22 @@ export function CheckMyPalms({
 
     analyzingLockRef.current = true;
     setAnalyzing(true);
+    setTakingLonger(false);
     setResult(null);
 
     analyzeAbortRef.current?.abort();
     const controller = new AbortController();
     analyzeAbortRef.current = controller;
     let timedOut = false;
+    const slowNoticeTimerId = window.setTimeout(() => {
+      if (isMountedRef.current) {
+        setTakingLonger(true);
+      }
+    }, 10_000);
     const timeoutId = window.setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, 45_000);
+    }, 120_000);
 
     try {
       const { analysisDataUrl, thumbnailDataUrl } = await preparePalmImages(selectedFile);
@@ -298,6 +305,7 @@ export function CheckMyPalms({
             thumbnail: thumbnailDataUrl,
             symptoms: selectedSymptoms,
             aiIssue: parsed.issue,
+            issueAr: parsed.issue_ar,
             aiSeverity: parsed.severity,
             aiConfidence: parsed.confidencePercent,
             aiAdvice: parsed.advice_en,
@@ -337,11 +345,10 @@ export function CheckMyPalms({
       ) {
         setSessionExpired(true);
         setErrorMsg(t.app.sessionExpired);
-      } else if (
-        err instanceof NetworkRequestError ||
-        (err instanceof Error && err.name === 'AbortError' && timedOut)
-      ) {
+      } else if (err instanceof NetworkRequestError) {
         setErrorMsg(t.check.errNetworkReach);
+      } else if (err instanceof Error && err.name === 'AbortError' && timedOut) {
+        setErrorMsg(t.check.errTimeout);
       } else if (err instanceof Error && err.name === 'AbortError') {
         return;
       } else {
@@ -350,10 +357,12 @@ export function CheckMyPalms({
         );
       }
     } finally {
+      window.clearTimeout(slowNoticeTimerId);
       window.clearTimeout(timeoutId);
       analyzingLockRef.current = false;
       if (isMountedRef.current) {
         setAnalyzing(false);
+        setTakingLonger(false);
       }
     }
   };
@@ -582,6 +591,14 @@ export function CheckMyPalms({
                 {t.check.checkingPhotoTitle}
               </p>
               <p className="text-xs text-[#5A675C]">{t.check.checkingPhotoHint}</p>
+              {takingLonger && (
+                <p
+                  role="status"
+                  className="text-xs sm:text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 max-w-sm mx-auto"
+                >
+                  {t.check.takingLongerNotice}
+                </p>
+              )}
             </div>
           )}
 
@@ -604,7 +621,7 @@ export function CheckMyPalms({
                     {t.check.detectedIssueLabel}
                   </p>
                   <h2 className="font-display text-xl sm:text-2xl font-bold text-[#152419] break-words">
-                    {translateIssueName(result.issue, language)}
+                    {translateIssueName(result.issue, language, result.issue_ar)}
                   </h2>
                 </div>
 

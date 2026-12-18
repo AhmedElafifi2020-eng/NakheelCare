@@ -3,6 +3,7 @@ export type GeminiErrorCategory =
   | 'invalid_api_key'
   | 'quota'
   | 'overloaded'
+  | 'timeout'
   | 'model_not_found'
   | 'network'
   | 'bad_request'
@@ -19,6 +20,13 @@ export interface GeminiErrorDetails {
   shouldFallback: boolean;
 }
 
+export class GeminiTimeoutError extends Error {
+  constructor(message: string = 'Gemini API call timed out') {
+    super(message);
+    this.name = 'GeminiTimeoutError';
+  }
+}
+
 export const GEMINI_USER_MESSAGES: Record<GeminiErrorCategory, string> = {
   missing_api_key:
     'AI service is missing GEMINI_API_KEY on the server. Please add it in Settings > Secrets and redeploy.',
@@ -28,6 +36,7 @@ export const GEMINI_USER_MESSAGES: Record<GeminiErrorCategory, string> = {
     'Daily AI photo analysis quota exceeded (429). Please wait for the daily reset or select a billing-enabled API key in Settings > Secrets.',
   overloaded:
     'The AI vision service is temporarily overloaded or unavailable. Please try again in a few moments.',
+  timeout: 'The analysis took too long. Please try again.',
   model_not_found:
     'The configured AI vision model was not found or is unavailable for this API key.',
   network:
@@ -134,10 +143,30 @@ export function classifyGeminiError(err: unknown): GeminiErrorDetails {
   }
 
   if (
+    err instanceof GeminiTimeoutError ||
+    errorName === 'GeminiTimeoutError' ||
+    statusCode === 504 ||
+    errorStatus === 'DEADLINE_EXCEEDED' ||
+    lower.includes('timed out') ||
+    lower.includes('etimedout') ||
+    lower.includes('timeout')
+  ) {
+    return {
+      category: 'timeout',
+      statusCode: statusCode ?? 504,
+      errorName,
+      errorStatus: errorStatus ?? 'DEADLINE_EXCEEDED',
+      errorMessage: safeMessage,
+      httpStatus: 504,
+      userMessage: GEMINI_USER_MESSAGES.timeout,
+      shouldFallback: true,
+    };
+  }
+
+  if (
     statusCode === 503 ||
     statusCode === 500 ||
     statusCode === 502 ||
-    statusCode === 504 ||
     errorStatus === 'UNAVAILABLE' ||
     errorStatus === 'INTERNAL' ||
     lower.includes('overloaded') ||
@@ -177,7 +206,6 @@ export function classifyGeminiError(err: unknown): GeminiErrorDetails {
     lower.includes('econnrefused') ||
     lower.includes('enotfound') ||
     lower.includes('econnreset') ||
-    lower.includes('etimedout') ||
     lower.includes('network') ||
     lower.includes('socket hang up') ||
     errorName === 'AbortError'

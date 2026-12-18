@@ -33,6 +33,7 @@ test('validates JSON and converts confidence 0..1 to percentage 0..100', () => {
 test('accepts Arabic arrays when provided alongside English arrays', () => {
   const sample = JSON.stringify({
     issue: 'water stress',
+    issue_ar: 'إجهاد مائي',
     severity: 'medium',
     confidence: 0.81,
     observations: ['Drooping outer fronds'],
@@ -47,6 +48,7 @@ test('accepts Arabic arrays when provided alongside English arrays', () => {
   });
 
   const result = validateAndFormatPalmAnalysis(sample);
+  assert.equal(result.issue_ar, 'إجهاد مائي');
   assert.deepEqual(result.observations_ar, ['ارتخاء السعف الخارجي']);
   assert.deepEqual(result.possible_causes_ar, ['نقص الري']);
   assert.deepEqual(result.recommended_actions_ar, ['فحص نقاطات الري']);

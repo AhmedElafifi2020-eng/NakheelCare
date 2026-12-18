@@ -2,6 +2,7 @@ export type PalmSeverity = 'low' | 'medium' | 'high';
 
 export interface RawGeminiPalmResponse {
   issue: string;
+  issue_ar?: string;
   severity: PalmSeverity;
   confidence: number;
   observations: string[];
@@ -18,6 +19,7 @@ export interface RawGeminiPalmResponse {
 export interface ValidatedPalmAnalysis {
   earlyWarningOnly: true;
   issue: string;
+  issue_ar: string;
   severity: PalmSeverity;
   confidencePercent: number;
   observations: string[];
@@ -153,9 +155,12 @@ export function validateAndFormatPalmAnalysis(rawText: string): ValidatedPalmAna
     throw new Error('Missing or invalid "advice_en" field.');
   }
 
+  const issueAr = typeof obj.issue_ar === 'string' ? obj.issue_ar.trim() : '';
+
   return {
     earlyWarningOnly: true,
     issue: obj.issue.trim(),
+    issue_ar: issueAr,
     severity: obj.severity as PalmSeverity,
     confidencePercent: Math.round(obj.confidence * 100),
     observations: obj.observations.map((s) => s.trim()).filter(Boolean),

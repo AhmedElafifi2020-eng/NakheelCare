@@ -60,7 +60,7 @@ function buildReportPopupElement(
   if (report.thumbnail) {
     const img = document.createElement('img');
     img.src = report.thumbnail;
-    img.alt = translateIssueName(report.aiIssue, language);
+    img.alt = translateIssueName(report.aiIssue, language, report.issueAr);
     img.style.width = '100%';
     img.style.height = '100px';
     img.style.objectFit = 'cover';
@@ -70,7 +70,7 @@ function buildReportPopupElement(
   }
 
   const title = document.createElement('p');
-  title.textContent = translateIssueName(report.aiIssue, language);
+  title.textContent = translateIssueName(report.aiIssue, language, report.issueAr);
   title.style.margin = '0 0 4px 0';
   title.style.fontWeight = '700';
   title.style.fontSize = '13px';

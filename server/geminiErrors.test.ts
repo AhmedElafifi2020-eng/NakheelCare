@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   GEMINI_USER_MESSAGES,
+  GeminiTimeoutError,
   classifyGeminiError,
   isTransientRetryable,
   withTransientRetry,
@@ -139,4 +140,21 @@ test('withTransientRetry skips retry on non-transient 429 quota error', async ()
 
   assert.equal(calls, 1);
 });
+
+test('classifies GeminiTimeoutError and 504 as timeout with fallback and no same-model retry', () => {
+  const timeoutErr = new GeminiTimeoutError('Gemini API call to gemini-4-hydrogen timed out after 45000ms');
+  const info = classifyGeminiError(timeoutErr);
+
+  assert.equal(info.category, 'timeout');
+  assert.equal(info.statusCode, 504);
+  assert.equal(info.httpStatus, 504);
+  assert.equal(info.shouldFallback, true);
+  assert.equal(isTransientRetryable(info), false);
+  assert.equal(info.userMessage, 'The analysis took too long. Please try again.');
+
+  const etimedoutInfo = classifyGeminiError(new Error('connect ETIMEDOUT'));
+  assert.equal(etimedoutInfo.category, 'timeout');
+  assert.equal(etimedoutInfo.httpStatus, 504);
+});
+
 

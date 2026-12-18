@@ -167,6 +167,11 @@
           "type": "string",
           "description": "Arabic guidance text for the report.",
           "maxLength": 2000
+        },
+        "issueAr": {
+          "type": "string",
+          "description": "Arabic issue label for the report.",
+          "maxLength": 160
         }
       },
       "required": [

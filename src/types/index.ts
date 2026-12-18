@@ -33,6 +33,7 @@ export type PalmSeverity = 'low' | 'medium' | 'high';
 export interface PalmAnalysisResult {
   earlyWarningOnly: true;
   issue: string;
+  issue_ar?: string;
   severity: PalmSeverity;
   confidencePercent: number;
   observations: string[];
@@ -65,6 +66,7 @@ export interface PalmReportInput {
   recommendedActions?: string[];
   recommendedActionsAr?: string[];
   adviceAr?: string;
+  issueAr?: string;
 }
 
 export interface PalmReport extends PalmReportInput {

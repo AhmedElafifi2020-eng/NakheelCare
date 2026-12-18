@@ -140,6 +140,7 @@ export interface TranslationStrings {
     analyseButton: string;
     checkingPhotoTitle: string;
     checkingPhotoHint: string;
+    takingLongerNotice: string;
     emptyTitle: string;
     emptyBody: string;
     detectedIssueLabel: string;
@@ -160,6 +161,7 @@ export interface TranslationStrings {
     errCompressThumbnail: string;
     errOffline: string;
     errNetworkReach: string;
+    errTimeout: string;
     errUnreadableAi: string;
     errAnalysisFailed: string;
     errIncompleteAi: string;
@@ -471,6 +473,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       analyseButton: 'Analyse',
       checkingPhotoTitle: 'Checking palm photo...',
       checkingPhotoHint: 'Resizing photo and reviewing fronds, trunk, and crown signs.',
+      takingLongerNotice: 'The analysis is taking longer than usual, please wait.',
       emptyTitle: 'Early-warning report appears here',
       emptyBody:
         'Take or upload a photo on the left and tap Analyse to check for early signs of pest stress or water issues.',
@@ -494,6 +497,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       errOffline: 'No internet connection detected. Please reconnect and try again.',
       errNetworkReach:
         'Could not reach the server. Please check your internet connection and try again.',
+      errTimeout: 'The analysis took too long. Please try again.',
       errUnreadableAi: 'The AI service returned an unreadable response. Please try again.',
       errAnalysisFailed: 'Palm analysis failed. Please try again.',
       errIncompleteAi: 'The AI response format was incomplete. Please try again.',
@@ -821,6 +825,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       analyseButton: 'تحليل',
       checkingPhotoTitle: 'جارٍ فحص صورة النخلة...',
       checkingPhotoHint: 'يتم تصغير الصورة ومراجعة علامات السعف والجذع والقمة.',
+      takingLongerNotice: 'يستغرق التحليل وقتاً أطول من المعتاد، يرجى الانتظار.',
       emptyTitle: 'يظهر تقرير الإنذار المبكر هنا',
       emptyBody:
         'التقط أو ارفع صورة ثم اضغط تحليل لفحص العلامات المبكرة للآفات أو الإجهاد المائي.',
@@ -844,6 +849,7 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
       errOffline: 'لا يوجد اتصال بالإنترنت. يرجى إعادة الاتصال والمحاولة مجدداً.',
       errNetworkReach:
         'تعذر الوصول إلى الخادم. يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً.',
+      errTimeout: 'استغرق التحليل وقتاً طويلاً جداً. يرجى المحاولة مجدداً.',
       errUnreadableAi: 'أعاد الذكاء الاصطناعي استجابة غير مقروءة. يرجى المحاولة مجدداً.',
       errAnalysisFailed: 'فشل تحليل الصورة. يرجى المحاولة مجدداً.',
       errIncompleteAi: 'تنسيق استجابة الذكاء الاصطناعي غير مكتمل. يرجى المحاولة مجدداً.',
@@ -995,10 +1001,52 @@ export const TRANSLATIONS: Record<Language, TranslationStrings> = {
 
 const ISSUE_TRANSLATIONS_AR: Record<string, string> = {
   healthy: 'سليمة',
+  'healthy palm': 'نخلة سليمة',
+  'healthy date palm': 'نخلة تمر سليمة',
   'water stress': 'إجهاد مائي',
+  'mild water stress': 'إجهاد مائي خفيف',
+  'moderate water stress': 'إجهاد مائي متوسط',
+  'severe water stress': 'إجهاد مائي شديد',
   'dust mites': 'حلم الغبار',
   'yellowing fronds': 'اصفرار السعف',
+  'browning fronds': 'اسمرار السعف',
+  'wilting fronds': 'ذبول السعف',
+  'wilting or drooping fronds': 'ذبول أو ارتخاء السعف',
+  'drooping fronds': 'ارتخاء السعف',
+  'dried tips': 'جفاف الأطراف',
+  'dry fronds': 'جفاف السعف',
+  'frond drying': 'جفاف السعف',
+  'severe palm decline': 'تدهور شديد في النخلة',
+  'palm decline': 'تدهور النخلة',
+  'moderate palm decline': 'تدهور متوسط في النخلة',
+  'mild palm decline': 'تدهور طفيف في النخلة',
+  'palm stress': 'إجهاد النخلة',
+  'heat stress': 'إجهاد حراري',
+  'salt stress': 'إجهاد ملحي',
+  'salt damage': 'تضرر من الملوحة',
+  'nutrient deficiency': 'نقص العناصر الغذائية',
+  'collapsed crown': 'انهيار القمة النامية',
+  'crown collapse': 'انهيار القمة النامية',
+  'crown rot': 'عفن القمة النامية',
+  'heart rot': 'عفن القلب',
+  'trunk rot': 'عفن الجذع',
+  'fungal infection': 'عدوى فطرية',
+  'fungal leaf spot': 'تبقع أوراق فطري',
+  'leaf spot': 'تبقع الأوراق',
+  'leaf spots': 'تبقعات الأوراق',
+  'scale insects': 'الحشرات القشرية',
+  'pest damage': 'ضرر آفات',
+  'insect infestation': 'إصابة حشرية',
+  'holes in trunk': 'ثقوب في الجذع',
+  'holes in the trunk': 'ثقوب في الجذع',
+  'oozing brown liquid': 'إفراز سائل بني',
   'possible red palm weevil signs': 'علامات محتملة لسوسة النخيل الحمراء',
+  'possible red palm weevil': 'احتمال الإصابة بسوسة النخيل الحمراء',
+  'possible red palm weevil infestation': 'احتمال الإصابة بسوسة النخيل الحمراء',
+  'suspected red palm weevil': 'اشتباه سوسة النخيل الحمراء',
+  'red palm weevil signs': 'علامات سوسة النخيل الحمراء',
+  'red palm weevil infestation': 'إصابة بسوسة النخيل الحمراء',
+  'red palm weevil': 'سوسة النخيل الحمراء',
   unclear: 'غير واضح',
   'unknown issue': 'مشكلة غير معروفة',
 };
@@ -1037,6 +1085,8 @@ const SERVER_ERROR_TRANSLATIONS_AR: Record<string, string> = {
     'تم تجاوز الحصة اليومية لتحليل صور النخيل بالذكاء الاصطناعي (429). يرجى انتظار التصفير اليومي أو اختيار مفتاح API مفعّل عليه الفوترة في Settings > Secrets.',
   'The AI vision service is temporarily overloaded or unavailable. Please try again in a few moments.':
     'خدمة الذكاء الاصطناعي لتحليل الصور مزدحمة أو غير متاحة مؤقتاً. يرجى المحاولة مجدداً بعد قليل.',
+  'The analysis took too long. Please try again.':
+    'استغرق التحليل وقتاً طويلاً جداً. يرجى المحاولة مجدداً.',
   'The configured AI vision model was not found or is unavailable for this API key.':
     'نموذج الذكاء الاصطناعي المهيأ غير موجود أو غير متاح لمفتاح API هذا.',
   'The server could not reach the Gemini AI service over the network. Please try again in a moment.':
@@ -1060,9 +1110,16 @@ export function translateServerError(
   return SERVER_ERROR_TRANSLATIONS_AR[trimmed] ?? fallback;
 }
 
-export function translateIssueName(issue: string, language: Language): string {
+export function translateIssueName(
+  issue: string,
+  language: Language,
+  issueAr?: string | null,
+): string {
   if (language === 'en') return issue;
-  const normalized = issue.trim().toLowerCase();
+  if (typeof issueAr === 'string' && issueAr.trim()) {
+    return issueAr.trim();
+  }
+  const normalized = issue.trim().toLowerCase().replace(/[.!?]+$/g, '').replace(/\s+/g, ' ');
   return ISSUE_TRANSLATIONS_AR[normalized] ?? issue;
 }
 

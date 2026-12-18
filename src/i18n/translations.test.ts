@@ -21,6 +21,12 @@ test('translates all 6 known issue names to Arabic and falls back for unknown is
     'علامات محتملة لسوسة النخيل الحمراء',
   );
   assert.equal(translateIssueName('unclear', 'ar'), 'غير واضح');
+  assert.equal(translateIssueName('Severe palm decline', 'ar'), 'تدهور شديد في النخلة');
+  assert.equal(translateIssueName('Severe palm decline', 'en'), 'Severe palm decline');
+  assert.equal(
+    translateIssueName('Custom Fungal Spot', 'ar', 'تبقع فطري مخصص'),
+    'تبقع فطري مخصص',
+  );
   assert.equal(translateIssueName('Custom Fungal Spot', 'ar'), 'Custom Fungal Spot');
   assert.equal(translateIssueName('healthy', 'en'), 'healthy');
 });
@@ -71,5 +77,21 @@ test('provides exact Arabic unclear-photo notice and translates server errors', 
   assert.equal(
     translateServerError('Unknown English error', 'ar', TRANSLATIONS.ar.check.errAnalysisFailed),
     TRANSLATIONS.ar.check.errAnalysisFailed,
+  );
+  assert.equal(
+    TRANSLATIONS.en.check.takingLongerNotice,
+    'The analysis is taking longer than usual, please wait.',
+  );
+  assert.equal(
+    TRANSLATIONS.en.check.errTimeout,
+    'The analysis took too long. Please try again.',
+  );
+  assert.equal(
+    translateServerError(
+      'The analysis took too long. Please try again.',
+      'ar',
+      TRANSLATIONS.ar.check.errAnalysisFailed,
+    ),
+    TRANSLATIONS.ar.check.errTimeout,
   );
 });

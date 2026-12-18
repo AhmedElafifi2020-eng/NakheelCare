@@ -360,7 +360,7 @@ export function Dashboard({
           ) : (
             <ul className="space-y-3">
               {recentReports.map((report) => {
-                const localizedIssue = translateIssueName(report.aiIssue, language);
+                const localizedIssue = translateIssueName(report.aiIssue, language, report.issueAr);
                 return (
                   <li
                     key={report.id}

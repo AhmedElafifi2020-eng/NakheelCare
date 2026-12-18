@@ -131,7 +131,8 @@ service cloud.firestore {
           && data.recommendedActionsAr.size() <= 10
           && (data.recommendedActionsAr.size() == 0 || (data.recommendedActionsAr[0] is string && data.recommendedActionsAr[0].size() <= 400))
         ))
-        && (!('adviceAr' in data) || (data.adviceAr is string && data.adviceAr.size() <= 2000));
+        && (!('adviceAr' in data) || (data.adviceAr is string && data.adviceAr.size() <= 2000))
+        && (!('issueAr' in data) || (data.issueAr is string && data.issueAr.size() <= 160));
     }
 
     function isValidIrrigationLog(data) {
@@ -207,7 +208,8 @@ service cloud.firestore {
           'ownerUid', 'farmId', 'createdAt', 'thumbnail', 'symptoms',
           'aiIssue', 'aiSeverity', 'aiConfidence', 'aiAdvice', 'latitude', 'longitude',
           'isDemo', 'needsExpert', 'observations', 'observationsAr', 'possibleCauses',
-          'possibleCausesAr', 'recommendedActions', 'recommendedActionsAr', 'adviceAr'
+          'possibleCausesAr', 'recommendedActions', 'recommendedActionsAr', 'adviceAr',
+          'issueAr'
         ])
         && isValidReport(incoming())
         && (

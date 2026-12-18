@@ -313,6 +313,7 @@ export async function savePalmReport(
   const longitude = Math.max(-180, Math.min(180, Number(input.longitude.toFixed(6))));
 
   const sanitizedAdviceAr = input.adviceAr?.trim().slice(0, 2000);
+  const sanitizedIssueAr = input.issueAr?.trim().slice(0, 160);
   const sanitizedObservations = sanitizeReportList(input.observations);
   const sanitizedObservationsAr = sanitizeReportList(input.observationsAr);
   const sanitizedPossibleCauses = sanitizeReportList(input.possibleCauses);
@@ -357,6 +358,9 @@ export async function savePalmReport(
   if (sanitizedAdviceAr) {
     payload.adviceAr = sanitizedAdviceAr;
   }
+  if (sanitizedIssueAr) {
+    payload.issueAr = sanitizedIssueAr;
+  }
 
   try {
     await setDoc(newRef, payload);
@@ -381,6 +385,7 @@ export async function savePalmReport(
       recommendedActions: sanitizedRecommendedActions,
       recommendedActionsAr: sanitizedRecommendedActionsAr,
       adviceAr: sanitizedAdviceAr,
+      issueAr: sanitizedIssueAr,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -528,6 +533,7 @@ export async function loadUserReports(ownerUid: string): Promise<PalmReport[]> {
           ? data.recommendedActionsAr.map((s) => String(s))
           : undefined,
         adviceAr: typeof data.adviceAr === 'string' ? data.adviceAr : undefined,
+        issueAr: typeof data.issueAr === 'string' ? data.issueAr : undefined,
       };
     });
 

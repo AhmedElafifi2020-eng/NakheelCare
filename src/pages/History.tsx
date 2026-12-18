@@ -376,7 +376,7 @@ export function History({
           ) : (
             <div className="space-y-3">
               {reports.map((report) => {
-                const localizedIssue = translateIssueName(report.aiIssue, language);
+                const localizedIssue = translateIssueName(report.aiIssue, language, report.issueAr);
                 const localizedAdvice = getLocalizedReportAdvice(report, language);
                 const useArabicObs =
                   language === 'ar' &&

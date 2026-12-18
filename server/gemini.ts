@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { GoogleGenAI, ThinkingLevel, Type, type GenerateContentConfig } from '@google/genai';
 import {
   GEMINI_USER_MESSAGES,
+  GeminiTimeoutError,
   classifyGeminiError,
   isTransientRetryable,
   withTransientRetry,
@@ -26,6 +27,7 @@ Rules:
 - Never invent details that are not visible. If unsure, lower the confidence (between 0.0 and 1.0).
 - For possible red palm weevil signs, set "needs_expert" to true and always advise contacting the local agriculture authority for inspection.
 - Keep advice practical, concise, and safe. Do not recommend specific chemical doses.
+- Provide "issue_ar" as a short Arabic translation of "issue".
 - Provide 1 to 4 concise items in each observation/cause/action array, and mirror them item-for-item in the matching Arabic arrays (observations_ar, possible_causes_ar, recommended_actions_ar).`;
 
 const PALM_ANALYSIS_RESPONSE_SCHEMA: GenerateContentConfig['responseSchema'] = {
@@ -34,6 +36,10 @@ const PALM_ANALYSIS_RESPONSE_SCHEMA: GenerateContentConfig['responseSchema'] = {
     issue: {
       type: Type.STRING,
       description: "Short name of the most likely issue, or 'healthy', or 'unclear'.",
+    },
+    issue_ar: {
+      type: Type.STRING,
+      description: 'Short Arabic translation of the "issue" field.',
     },
     severity: {
       type: Type.STRING,
@@ -89,6 +95,7 @@ const PALM_ANALYSIS_RESPONSE_SCHEMA: GenerateContentConfig['responseSchema'] = {
   },
   required: [
     'issue',
+    'issue_ar',
     'severity',
     'confidence',
     'observations',
@@ -105,6 +112,8 @@ const PALM_ANALYSIS_RESPONSE_SCHEMA: GenerateContentConfig['responseSchema'] = {
 
 const ANALYZE_RATE_LIMITER = new SlidingWindowRateLimiter(10, 60_000);
 const MAX_PARSE_ATTEMPTS = 2;
+const GEMINI_CALL_TIMEOUT_MS = 45_000;
+const SERVER_ANALYSIS_BUDGET_MS = 105_000;
 const PRIMARY_PALM_MODEL = 'gemini-4-hydrogen';
 const FALLBACK_PALM_MODEL = 'gemini-3.1-flash-lite';
 
@@ -138,6 +147,81 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+async function callGenerateContentTimed(
+  ai: GoogleGenAI,
+  model: typeof PRIMARY_PALM_MODEL | typeof FALLBACK_PALM_MODEL,
+  mimeType: string,
+  cleanBase64: string,
+  promptText: string,
+  baseConfig: GenerateContentConfig,
+  deadlineMs: number,
+) {
+  const remainingBudgetMs = deadlineMs - Date.now();
+  if (remainingBudgetMs < 1500) {
+    throw new GeminiTimeoutError(
+      `Insufficient server time budget remaining (${remainingBudgetMs}ms) before calling ${model}.`,
+    );
+  }
+
+  const callTimeoutMs = Math.min(GEMINI_CALL_TIMEOUT_MS, remainingBudgetMs);
+  const callController = new AbortController();
+  let timedOut = false;
+  const callTimeoutId = setTimeout(() => {
+    timedOut = true;
+    callController.abort();
+  }, callTimeoutMs);
+
+  const callStartMs = Date.now();
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType,
+              data: cleanBase64,
+            },
+          },
+          { text: promptText },
+        ],
+      },
+      config: {
+        ...baseConfig,
+        abortSignal: callController.signal,
+      },
+    });
+    const durationMs = Date.now() - callStartMs;
+    const finishReason = response.candidates?.[0]?.finishReason ?? 'UNKNOWN';
+    console.log(
+      `Gemini API call duration: ${JSON.stringify({
+        model,
+        outcome: 'ok',
+        durationMs,
+        finishReason,
+      })}`,
+    );
+    return response;
+  } catch (callErr) {
+    const durationMs = Date.now() - callStartMs;
+    const errToThrow = timedOut
+      ? new GeminiTimeoutError(`Gemini API call to ${model} timed out after ${callTimeoutMs}ms`)
+      : callErr;
+    const errDetails = classifyGeminiError(errToThrow);
+    console.log(
+      `Gemini API call duration: ${JSON.stringify({
+        model,
+        outcome: errDetails.category,
+        durationMs,
+        statusCode: errDetails.statusCode,
+      })}`,
+    );
+    throw errToThrow;
+  } finally {
+    clearTimeout(callTimeoutId);
+  }
+}
+
 async function analyzeWithModel(
   ai: GoogleGenAI,
   model: typeof PRIMARY_PALM_MODEL | typeof FALLBACK_PALM_MODEL,
@@ -146,6 +230,7 @@ async function analyzeWithModel(
   promptText: string,
   transientMaxAttempts: number,
   transientBaseDelayMs: number,
+  deadlineMs: number,
 ): Promise<ValidatedPalmAnalysis> {
   const config: GenerateContentConfig = {
     systemInstruction: PALM_ANALYSIS_SYSTEM_INSTRUCTION,
@@ -153,46 +238,45 @@ async function analyzeWithModel(
     responseMimeType: 'application/json',
     responseSchema: PALM_ANALYSIS_RESPONSE_SCHEMA,
     ...(model === PRIMARY_PALM_MODEL
-      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+      ? { thinkingConfig: { thinkingLevel: ThinkingLevel.MEDIUM } }
       : {}),
   };
 
   let lastValidationMessage = 'Invalid response from model.';
 
   for (let attempt = 1; attempt <= MAX_PARSE_ATTEMPTS; attempt++) {
+    if (deadlineMs - Date.now() < 1500) {
+      throw new GeminiTimeoutError(
+        `Server analysis time budget exceeded during ${model} parse retry.`,
+      );
+    }
+
     const response = await withTransientRetry(
       () =>
-        ai.models.generateContent({
+        callGenerateContentTimed(
+          ai,
           model,
-          contents: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType,
-                  data: cleanBase64,
-                },
-              },
-              { text: promptText },
-            ],
-          },
+          mimeType,
+          cleanBase64,
+          promptText,
           config,
-        }),
+          deadlineMs,
+        ),
       {
         maxAttempts: transientMaxAttempts,
         baseDelayMs: transientBaseDelayMs,
         shouldRetryError: (err, details) =>
-          !(err instanceof PalmResponseValidationError) && isTransientRetryable(details),
+          !(err instanceof PalmResponseValidationError) &&
+          isTransientRetryable(details) &&
+          deadlineMs - Date.now() > 2500,
         onRetry: (retryAttempt, details, delayMs) => {
-          console.warn(
-            `Gemini transient error, retrying: ${JSON.stringify({
+          console.log(
+            `Gemini transient issue, retrying: ${JSON.stringify({
               model,
               retryAttempt,
               delayMs,
               category: details.category,
               statusCode: details.statusCode,
-              errorName: details.errorName,
-              errorStatus: details.errorStatus,
-              errorMessage: details.errorMessage,
             })}`,
           );
         },
@@ -210,11 +294,11 @@ async function analyzeWithModel(
         validationError instanceof Error
           ? validationError.message
           : String(validationError);
-      console.error('Invalid Gemini palm analysis response:', {
+      console.warn('Invalid Gemini palm analysis response:', {
         model,
         attempt,
         maxAttempts: MAX_PARSE_ATTEMPTS,
-        error: lastValidationMessage,
+        reason: lastValidationMessage,
         finishReason,
         usageMetadata,
         rawTextLength: rawText.length,
@@ -227,24 +311,32 @@ async function analyzeWithModel(
 }
 
 function logGeminiFailure(
-  level: 'warn' | 'error',
+  level: 'info' | 'error',
   stage: 'primary' | 'fallback',
   model: string,
   details: ReturnType<typeof classifyGeminiError>,
 ): void {
-  const payload = JSON.stringify({
-    stage,
-    model,
-    category: details.category,
-    statusCode: details.statusCode,
-    errorName: details.errorName,
-    errorStatus: details.errorStatus,
-    errorMessage: details.errorMessage,
-  });
-  if (level === 'warn') {
-    console.warn(`Gemini primary model unavailable (falling back): ${payload}`);
+  if (level === 'info') {
+    console.log(
+      `Gemini primary model fallback: ${JSON.stringify({
+        stage,
+        model,
+        category: details.category,
+        statusCode: details.statusCode,
+      })}`,
+    );
   } else {
-    console.error(`Gemini API request failed: ${payload}`);
+    console.error(
+      `Gemini API request failed: ${JSON.stringify({
+        stage,
+        model,
+        category: details.category,
+        statusCode: details.statusCode,
+        errorName: details.errorName,
+        errorStatus: details.errorStatus,
+        errorMessage: details.errorMessage,
+      })}`,
+    );
   }
 }
 
@@ -301,6 +393,8 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
       ? `Farmer-reported symptoms: ${symptomsList.join(', ')}. Analyze this date palm photo and return the early-warning JSON.`
       : 'No additional symptoms were selected by the farmer. Analyze this date palm photo and return the early-warning JSON.';
 
+  const deadlineMs = Date.now() + SERVER_ANALYSIS_BUDGET_MS;
+
   try {
     const validated = await analyzeWithModel(
       ai,
@@ -310,6 +404,7 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
       promptText,
       2,
       800,
+      deadlineMs,
     );
     res.json(validated);
   } catch (primaryErr) {
@@ -323,9 +418,9 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
 
     const primaryDetails = classifyGeminiError(primaryErr);
 
-    if (primaryDetails.shouldFallback) {
-      logGeminiFailure('warn', 'primary', PRIMARY_PALM_MODEL, primaryDetails);
-      console.warn(
+    if (primaryDetails.shouldFallback && deadlineMs - Date.now() > 2000) {
+      logGeminiFailure('info', 'primary', PRIMARY_PALM_MODEL, primaryDetails);
+      console.log(
         `Primary model ${PRIMARY_PALM_MODEL} unavailable (${primaryDetails.category}, status ${primaryDetails.statusCode}); falling back to ${FALLBACK_PALM_MODEL}.`,
       );
       try {
@@ -335,8 +430,9 @@ export async function handleAnalyzePalmRequest(req: Request, res: Response): Pro
           parsedImage.mimeType,
           parsedImage.cleanBase64,
           promptText,
-          3,
+          2,
           1000,
+          deadlineMs,
         );
         res.json(fallbackResult);
         return;
